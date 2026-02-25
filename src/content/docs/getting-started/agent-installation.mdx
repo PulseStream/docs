@@ -1,0 +1,69 @@
+---
+title: Agent Installation
+description: Deploy and configure the PulseStream agent in your Kubernetes cluster
+---
+
+import { LinkCard, Aside } from '@astrojs/starlight/components';
+
+The PulseStream agent is a lightweight service that runs in your Kubernetes cluster. It collects telemetry (logs, events, metrics) and streams it to the PulseStream control plane for AI-powered analysis.
+
+## Prerequisites
+
+- Kubernetes 1.25+
+- Helm 3.10+
+- A PulseStream API key (available in **Settings → Connection**)
+
+## Install with Helm
+
+```bash
+helm repo add pulsestream https://charts.pulsestream.ai
+helm repo update
+
+helm install pulsestream-agent pulsestream/pulsestream-agent \
+  --namespace pulsestream-agent \
+  --create-namespace \
+  --set agent.apiKey=YOUR_API_KEY \
+  --set agent.controlPlaneUrl=https://app.pulsestream.ai
+```
+
+## Configuration options
+
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `agent.apiKey` | Your workspace API key | Required |
+| `agent.controlPlaneUrl` | PulseStream control plane URL | `https://app.pulsestream.ai` |
+| `agent.namespaces` | Namespaces to watch (comma-separated) | All namespaces |
+| `agent.resources.requests.cpu` | CPU request | `100m` |
+| `agent.resources.requests.memory` | Memory request | `128Mi` |
+| `agent.resources.limits.cpu` | CPU limit | `500m` |
+| `agent.resources.limits.memory` | Memory limit | `512Mi` |
+
+## Verify connection
+
+After installation, check the agent status:
+
+```bash
+kubectl get pods -n pulsestream-agent
+kubectl logs -n pulsestream-agent deployment/pulsestream-agent --tail=20
+```
+
+In the PulseStream dashboard, navigate to **Settings → Connection**. The status should show as connected.
+
+## Upgrading
+
+```bash
+helm repo update
+helm upgrade pulsestream-agent pulsestream/pulsestream-agent \
+  --namespace pulsestream-agent
+```
+
+## Uninstalling
+
+```bash
+helm uninstall pulsestream-agent --namespace pulsestream-agent
+kubectl delete namespace pulsestream-agent
+```
+
+## Next steps
+
+<LinkCard title="Troubleshooting" description="Having connection issues? Check common problems and solutions." href="/troubleshooting/connection/" />

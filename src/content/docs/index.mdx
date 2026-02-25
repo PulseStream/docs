@@ -1,0 +1,51 @@
+---
+title: PulseStream Documentation
+description: AI-powered incident investigation for Kubernetes teams
+template: splash
+hero:
+  tagline: AI-powered incident investigation for Kubernetes. Deploy an agent, get autonomous root cause analysis.
+  actions:
+    - text: Get Started
+      link: /getting-started/quick-start/
+      icon: right-arrow
+      variant: primary
+    - text: Install the Agent
+      link: /getting-started/agent-installation/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+## How it works
+
+<CardGrid>
+  <Card title="Deploy the agent" icon="rocket">
+    A lightweight agent runs in your cluster and streams telemetry to PulseStream.
+  </Card>
+  <Card title="Incidents are detected" icon="warning">
+    PulseStream groups related signals — pod crashes, error logs, metric anomalies — into incident groups.
+  </Card>
+  <Card title="AI investigates" icon="magnifier">
+    AI analyzes logs, metrics, and your codebase to find the root cause.
+  </Card>
+  <Card title="You get answers" icon="approve-check-circle">
+    View analysis in the dashboard, or investigate interactively via chat or MCP tools.
+  </Card>
+</CardGrid>
+
+## Key features
+
+- **Autonomous root cause analysis** — AI-driven investigation that goes beyond alerting
+- **Kubernetes-native** — Deploys as a Helm chart, understands your cluster topology
+- **MCP tools** — Investigate incidents directly from your IDE or CLI
+- **Codebase-aware** — Connects to your repos to correlate code changes with incidents
+- **Multi-tenant** — Workspace isolation with role-based access control
+
+## Next steps
+
+<CardGrid>
+  <LinkCard title="Quick Start" description="Get PulseStream running in under 10 minutes." href="/getting-started/quick-start/" />
+  <LinkCard title="Agent Installation" description="Deploy and configure the agent in your cluster." href="/getting-started/agent-installation/" />
+  <LinkCard title="MCP Integration" description="Use PulseStream from Claude Code, Cursor, or any MCP client." href="/mcp/setup/" />
+  <LinkCard title="Troubleshooting" description="Fix common connection and configuration issues." href="/troubleshooting/connection/" />
+</CardGrid>

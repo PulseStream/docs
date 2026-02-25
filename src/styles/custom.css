@@ -1,0 +1,28 @@
+/* PulseStream brand overrides for Starlight */
+
+:root {
+	--sl-font: 'Inter', system-ui, sans-serif;
+
+	/* Brand blue */
+	--sl-color-accent-low: #1a2744;
+	--sl-color-accent: #6c8eef;
+	--sl-color-accent-high: #c4d4fa;
+
+	--sl-color-white: #ffffff;
+	--sl-color-gray-1: #eceef2;
+	--sl-color-gray-2: #c0c4cc;
+	--sl-color-gray-3: #888c96;
+	--sl-color-gray-4: #545860;
+	--sl-color-gray-5: #353840;
+	--sl-color-gray-6: #24272e;
+	--sl-color-black: #0b0d11;
+}
+
+/* Force dark mode as default */
+:root {
+	color-scheme: dark;
+}
+
+.site-title {
+	font-weight: 600;
+}

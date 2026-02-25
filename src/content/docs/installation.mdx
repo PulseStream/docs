@@ -1,0 +1,49 @@
+---
+title: Installation
+description: Install PulseStream in your Kubernetes cluster
+---
+
+import { LinkCard, CardGrid, Aside } from '@astrojs/starlight/components';
+
+PulseStream deploys to your Kubernetes cluster via Helm. The agent runs in its own namespace and streams telemetry to the PulseStream control plane.
+
+## Prerequisites
+
+- Kubernetes 1.25+
+- Helm 3.10+
+- `kubectl` configured with cluster access
+- A PulseStream account ([sign up](https://app.pulsestream.ai/register))
+
+## Quick install
+
+```bash
+# Add the PulseStream Helm repository
+helm repo add pulsestream https://charts.pulsestream.ai
+helm repo update
+
+# Install the agent
+helm install pulsestream-agent pulsestream/pulsestream-agent \
+  --namespace pulsestream-agent \
+  --create-namespace \
+  --set agent.apiKey=YOUR_API_KEY \
+  --set agent.controlPlaneUrl=https://app.pulsestream.ai
+```
+
+<Aside type="tip">
+Your API key is available in **Settings → Connection** in the PulseStream dashboard.
+</Aside>
+
+## Verify the installation
+
+```bash
+kubectl get pods -n pulsestream-agent
+```
+
+You should see the agent pod running. Head to your PulseStream dashboard — the connection status indicator should turn green within 30 seconds.
+
+## Next steps
+
+<CardGrid>
+  <LinkCard title="Agent Configuration" description="Configure namespaces, resource limits, and advanced agent options." href="/getting-started/agent-installation/" />
+  <LinkCard title="Troubleshooting" description="Agent not connecting? Check common issues." href="/troubleshooting/connection/" />
+</CardGrid>

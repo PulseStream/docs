@@ -1,0 +1,57 @@
+// @ts-check
+import { defineConfig } from 'astro/config';
+import starlight from '@astrojs/starlight';
+
+// https://astro.build/config
+export default defineConfig({
+	site: 'https://docs.pulsestream.ai',
+	integrations: [
+		starlight({
+			title: 'PulseStream',
+			logo: {
+				light: './src/assets/logo-light.svg',
+				dark: './src/assets/logo-dark.svg',
+				replacesTitle: false,
+			},
+			favicon: '/favicon.svg',
+			customCss: ['./src/styles/custom.css'],
+			social: [
+				{ icon: 'github', label: 'GitHub', href: 'https://github.com/pulsestream' },
+			],
+			editLink: {
+				baseUrl: 'https://github.com/PulseStream/docs/edit/main/',
+			},
+			sidebar: [
+				{
+					label: 'Getting Started',
+					items: [
+						{ label: 'Introduction', slug: '' },
+						{ label: 'Installation', slug: 'installation' },
+						{ label: 'Quick Start', slug: 'getting-started/quick-start' },
+						{ label: 'Agent Installation', slug: 'getting-started/agent-installation' },
+					],
+				},
+				{
+					label: 'MCP Integration',
+					items: [
+						{ label: 'Setup', slug: 'mcp/setup' },
+						{ label: 'Usage Guide', slug: 'mcp/usage-guide' },
+						{ label: 'Tools Reference', slug: 'mcp/tools-reference' },
+					],
+				},
+				{
+					label: 'Troubleshooting',
+					items: [
+						{ label: 'Connection Issues', slug: 'troubleshooting/connection' },
+					],
+				},
+				{
+					label: 'Updates',
+					items: [
+						{ label: 'Changelog', slug: 'changelog' },
+					],
+				},
+			],
+		}),
+	],
+});

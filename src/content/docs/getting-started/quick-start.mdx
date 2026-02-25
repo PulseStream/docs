@@ -1,0 +1,32 @@
+---
+title: Quick Start
+description: Get PulseStream running in under 10 minutes
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+This guide walks you through setting up PulseStream from signup to your first AI-powered incident investigation.
+
+## 1. Create your account
+
+Sign up at [app.pulsestream.ai/register](https://app.pulsestream.ai/register). You'll get a workspace with a 14-day free trial.
+
+## 2. Install the agent
+
+Follow the [Installation guide](/installation/) to deploy the PulseStream agent to your cluster.
+
+## 3. Connect a repository (optional)
+
+For codebase-aware analysis, connect your GitHub repository in **Settings → Repositories**. PulseStream uses your code to correlate deployments with incidents.
+
+## 4. Wait for your first incident
+
+PulseStream automatically detects pod crashes, error spikes, and other anomalies. When an incident occurs, you'll see it on your dashboard with AI-generated root cause analysis.
+
+## 5. Investigate with AI
+
+Use the **Chat** tab or [MCP tools](/mcp/setup/) to ask follow-up questions about any incident. PulseStream's AI has full context on your cluster state, logs, and codebase.
+
+<Aside type="tip">
+Install the [MCP integration](/mcp/setup/) to investigate incidents directly from Claude Code or Cursor.
+</Aside>

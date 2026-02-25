@@ -1,0 +1,65 @@
+---
+title: Connection Troubleshooting
+description: Fix common agent connection and configuration issues
+---
+
+If your PulseStream agent isn't connecting to the control plane, use this guide to diagnose and fix common issues.
+
+## Agent not connecting
+
+### Check pod status
+
+```bash
+kubectl get pods -n pulsestream-agent
+```
+
+If the pod is in `CrashLoopBackOff` or `Error`, check the logs:
+
+```bash
+kubectl logs -n pulsestream-agent deployment/pulsestream-agent --tail=50
+```
+
+### Verify API key
+
+Ensure your API key is correct. You can find it in **Settings → Connection** in the PulseStream dashboard.
+
+```bash
+kubectl get secret -n pulsestream-agent pulsestream-agent-config \
+  -o jsonpath='{.data.api-key}' | base64 -d
+```
+
+### Check network connectivity
+
+The agent needs outbound HTTPS access to the PulseStream control plane:
+
+```bash
+kubectl exec -n pulsestream-agent deployment/pulsestream-agent -- \
+  curl -s -o /dev/null -w "%{http_code}" https://app.pulsestream.ai/health
+```
+
+A `200` response confirms connectivity. If you get a timeout, check your cluster's egress rules and network policies.
+
+## Dashboard shows "Waiting for agent"
+
+This means the control plane hasn't received a heartbeat from the agent. Common causes:
+
+1. **Agent not deployed** — Follow the [installation guide](/getting-started/agent-installation/)
+2. **Wrong API key** — Regenerate the key in Settings and update the Helm release
+3. **Network issues** — Check firewall rules and egress policies
+4. **Agent crashlooping** — Check pod logs for startup errors
+
+## Dashboard shows "Degraded"
+
+The agent is intermittently losing connection. This is often caused by:
+
+- **Resource pressure** — Increase CPU/memory limits in the Helm values
+- **Network instability** — Check for packet loss between the cluster and PulseStream
+- **Pod eviction** — Check if the node is under resource pressure
+
+## Still stuck?
+
+If none of the above resolves your issue, reach out to support with:
+
+1. Agent pod logs (`kubectl logs`)
+2. Agent pod description (`kubectl describe pod`)
+3. Your workspace ID (visible in **Settings**)
