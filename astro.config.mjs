@@ -40,6 +40,12 @@ export default defineConfig({
 					],
 				},
 				{
+					label: 'Integrations',
+					items: [
+						{ label: 'Slack', slug: 'integrations/slack' },
+					],
+				},
+				{
 					label: 'Troubleshooting',
 					items: [
 						{ label: 'Connection Issues', slug: 'troubleshooting/connection' },
