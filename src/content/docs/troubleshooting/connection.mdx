@@ -19,14 +19,15 @@ If the pod is in `CrashLoopBackOff` or `Error`, check the logs:
 kubectl logs -n pulsestream-agent deployment/pulsestream-agent --tail=50
 ```
 
-### Verify API key
+### Verify agent credentials
 
-Ensure your API key is correct. You can find it in **Settings → Connection** in the PulseStream dashboard.
+The agent receives its credentials automatically during provisioning. Verify the agent config secret exists:
 
 ```bash
-kubectl get secret -n pulsestream-agent pulsestream-agent-config \
-  -o jsonpath='{.data.api-key}' | base64 -d
+kubectl get secret -n pulsestream-agent agent-config
 ```
+
+If the secret is missing, the provisioning token may have expired. Generate a new one from **Settings → Connection** and re-apply the manifest.
 
 ### Check network connectivity
 

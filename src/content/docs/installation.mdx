@@ -5,7 +5,7 @@ description: Install PulseStream in your Kubernetes cluster
 
 import { LinkCard, CardGrid, Aside } from '@astrojs/starlight/components';
 
-PulseStream deploys to your Kubernetes cluster via Helm. The agent runs in its own namespace and streams telemetry to the PulseStream control plane.
+PulseStream deploys to your Kubernetes cluster via Helm. The agent runs in its own namespace and connects to the PulseStream control plane using a provisioning token — no API keys to manage manually.
 
 ## Prerequisites
 
@@ -16,21 +16,33 @@ PulseStream deploys to your Kubernetes cluster via Helm. The agent runs in its o
 
 ## Quick install
 
+### 1. Generate a provisioning token
+
+In the PulseStream dashboard, go to **Settings → Connection** and click **Generate Provisioning Token**. This creates a short-lived token (expires in 30 minutes) and a YAML manifest.
+
+### 2. Apply the provisioning secret
+
+Copy the YAML manifest and apply it to your cluster:
+
 ```bash
-# Add the PulseStream Helm repository
+kubectl apply -f agent-provision.yaml
+```
+
+### 3. Install the agent
+
+```bash
 helm repo add pulsestream https://charts.pulsestream.ai
 helm repo update
 
-# Install the agent
 helm install pulsestream-agent pulsestream/pulsestream-agent \
   --namespace pulsestream-agent \
-  --create-namespace \
-  --set agent.apiKey=YOUR_API_KEY \
-  --set agent.controlPlaneUrl=https://app.pulsestream.ai
+  --create-namespace
 ```
 
+The agent automatically reads the provisioning secret, exchanges it for permanent credentials, and connects to the control plane.
+
 <Aside type="tip">
-Your API key is available in **Settings → Connection** in the PulseStream dashboard.
+No API keys to copy-paste. The agent handles credential exchange automatically during startup.
 </Aside>
 
 ## Verify the installation

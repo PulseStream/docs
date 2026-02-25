@@ -11,9 +11,30 @@ The PulseStream agent is a lightweight service that runs in your Kubernetes clus
 
 - Kubernetes 1.25+
 - Helm 3.10+
-- A PulseStream API key (available in **Settings → Connection**)
+- A PulseStream account with a workspace
+
+## Provisioning flow
+
+PulseStream uses **token-based provisioning** — you never need to copy-paste API keys:
+
+1. Generate a **provisioning token** in the PulseStream dashboard (valid for 30 minutes)
+2. Apply the YAML manifest to your cluster (creates a Kubernetes Secret)
+3. Install the agent via Helm — it reads the secret automatically
+4. The agent exchanges the token for permanent credentials and connects
 
 ## Install with Helm
+
+### Step 1: Generate a provisioning token
+
+Go to **Settings → Connection** in the PulseStream dashboard and click **Generate Provisioning Token**. Copy the YAML manifest.
+
+### Step 2: Apply the provisioning secret
+
+```bash
+kubectl apply -f agent-provision.yaml
+```
+
+### Step 3: Install the agent
 
 ```bash
 helm repo add pulsestream https://charts.pulsestream.ai
@@ -21,16 +42,19 @@ helm repo update
 
 helm install pulsestream-agent pulsestream/pulsestream-agent \
   --namespace pulsestream-agent \
-  --create-namespace \
-  --set agent.apiKey=YOUR_API_KEY \
-  --set agent.controlPlaneUrl=https://app.pulsestream.ai
+  --create-namespace
 ```
+
+The agent reads the provisioning secret, exchanges it for permanent credentials, and connects to the control plane automatically.
+
+<Aside type="note">
+The provisioning token is single-use and expires after 30 minutes. If it expires before the agent starts, generate a new one from the dashboard.
+</Aside>
 
 ## Configuration options
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `agent.apiKey` | Your workspace API key | Required |
 | `agent.controlPlaneUrl` | PulseStream control plane URL | `https://app.pulsestream.ai` |
 | `agent.namespaces` | Namespaces to watch (comma-separated) | All namespaces |
 | `agent.resources.requests.cpu` | CPU request | `100m` |
