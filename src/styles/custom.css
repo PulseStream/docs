@@ -3,12 +3,14 @@
 :root {
 	--sl-font: 'Inter', system-ui, sans-serif;
 
-	/* Brand blue */
+	/* Brand blue accent */
 	--sl-color-accent-low: #1a2744;
 	--sl-color-accent: #6c8eef;
-	--sl-color-accent-high: #d6e2fc;
-	--sl-color-text-accent: #0b0d11;
+	--sl-color-accent-high: #c4d4fa;
+}
 
+/* Dark mode palette — only apply in dark context */
+:root[data-theme='dark'] {
 	--sl-color-white: #ffffff;
 	--sl-color-gray-1: #eceef2;
 	--sl-color-gray-2: #c0c4cc;
