@@ -13,6 +13,17 @@ The PulseStream agent is a lightweight service that runs in your Kubernetes clus
 - Helm 3.10+
 - A PulseStream account with a workspace
 
+## Platform support
+
+All PulseStream agent images are published as multi-architecture manifests supporting both `linux/amd64` and `linux/arm64`. No special configuration is required. Kubernetes automatically pulls the correct image for your node architecture.
+
+| Architecture | Supported | Examples |
+|---|---|---|
+| x86_64 (amd64) | Yes | Standard EC2 instances, GCE, AKS nodes |
+| ARM64 (aarch64) | Yes | AWS Graviton (m7g, c7g, r7g), GKE Tau T2A, Ampere |
+
+Mixed-architecture clusters (amd64 and arm64 nodes) work out of the box. All bundled components (PostgreSQL, OpenSearch, Vector, NATS) also support both architectures.
+
 ## Provisioning flow
 
 PulseStream uses **token-based provisioning** — you never need to copy-paste API keys:
