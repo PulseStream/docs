@@ -40,6 +40,25 @@ kubectl exec -n pulsestream-agent deployment/pulsestream-agent -- \
 
 A `200` response confirms connectivity. If you get a timeout, check your cluster's egress rules and network policies.
 
+## Pods stuck in Pending
+
+If pods stay in `Pending` after installation, the most common cause is a missing StorageClass. Check PVC status:
+
+```bash
+kubectl get pvc -n pulsestream-agent
+```
+
+If PVCs show `Pending`, your cluster may not have a default StorageClass. Fix by specifying one explicitly:
+
+```bash
+helm upgrade pulsestream-agent oci://public.ecr.aws/b2g7w6t0/charts/pulsestream-agent \
+  --namespace pulsestream-agent \
+  --set postgresql.primary.persistence.storageClass=gp3 \
+  --set opensearch.persistence.storageClass=gp3
+```
+
+Replace `gp3` with the appropriate StorageClass for your cluster (e.g., `standard` for GKE, `default` for AKS).
+
 ## Dashboard shows "Waiting for agent"
 
 This means the control plane hasn't received a heartbeat from the agent. Common causes:
