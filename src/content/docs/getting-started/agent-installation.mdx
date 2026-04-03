@@ -48,10 +48,8 @@ kubectl apply -f agent-provision.yaml
 ### Step 3: Install the agent
 
 ```bash
-helm repo add pulsestream https://charts.pulsestream.ai
-helm repo update
-
-helm install pulsestream-agent pulsestream/pulsestream-agent \
+helm install pulsestream-agent oci://public.ecr.aws/b2g7w6t0/charts/pulsestream-agent \
+  --version 0.4.0 \
   --namespace pulsestream-agent \
   --create-namespace
 ```
@@ -66,12 +64,25 @@ The provisioning token is single-use and expires after 30 minutes. If it expires
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `agent.controlPlaneUrl` | PulseStream control plane URL | `https://app.pulsestream.ai` |
-| `agent.namespaces` | Namespaces to watch (comma-separated) | All namespaces |
-| `agent.resources.requests.cpu` | CPU request | `100m` |
-| `agent.resources.requests.memory` | Memory request | `128Mi` |
-| `agent.resources.limits.cpu` | CPU limit | `500m` |
-| `agent.resources.limits.memory` | Memory limit | `512Mi` |
+| `agent.config.controlPlaneUrl` | Control plane URL | `https://control.pulsestream.ai` |
+| `telemetryAgent.config.namespaceSelector` | Namespaces to watch (`*` for all, or comma-separated) | `*` |
+| `postgresql.persistence.storageClass` | Storage class for PostgreSQL PVC | Cluster default |
+| `opensearch.persistence.storageClass` | Storage class for OpenSearch PVC | Cluster default |
+| `global.imageRegistry` | Override image registry (for private mirrors) | `""` |
+| `global.imagePullSecrets` | Image pull secrets for private registries | `[]` |
+
+### Resource defaults
+
+| Component | CPU Request | Memory Request | CPU Limit | Memory Limit |
+|-----------|------------|----------------|-----------|--------------|
+| Agent | 50m | 128Mi | 200m | 256Mi |
+| API Server | 250m | 512Mi | 1000m | 1Gi |
+| Analysis Engine | 500m | 1Gi | 2000m | 4Gi |
+| Telemetry Agent | 100m | 256Mi | 500m | 512Mi |
+| PostgreSQL | 250m | 512Mi | 1000m | 2Gi |
+| OpenSearch | 500m | 1Gi | 1000m | 2Gi |
+
+Total minimum cluster resources: approximately 1.65 CPU cores and 3.4Gi memory.
 
 ## Verify connection
 
@@ -87,8 +98,8 @@ In the PulseStream dashboard, navigate to **Settings → Connection**. The statu
 ## Upgrading
 
 ```bash
-helm repo update
-helm upgrade pulsestream-agent pulsestream/pulsestream-agent \
+helm upgrade pulsestream-agent oci://public.ecr.aws/b2g7w6t0/charts/pulsestream-agent \
+  --version <new-version> \
   --namespace pulsestream-agent
 ```
 

@@ -1,0 +1,216 @@
+---
+title: Security & Data Handling
+description: What data the PulseStream agent collects, how it is processed, and what access it requires in your cluster.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+This page is written for SREs and security teams evaluating whether to deploy the PulseStream agent. It covers what the agent collects, how data flows, what Kubernetes permissions are required, and what we do (and do not) do with your data.
+
+---
+
+## What the agent collects
+
+The agent collects only the signals needed to detect and investigate incidents.
+
+**Collected:**
+
+- **Error-class log lines only.** The Vector pipeline filters to `ERROR`, `WARN`, `WARNING`, `FATAL`, `CRITICAL`, and `PANIC` level log lines before they leave the node. `DEBUG` and `INFO` logs are never forwarded or stored.
+- **Kubernetes events.** Warning and error events from the Kubernetes event stream.
+- **Pod and container metadata.** Names, labels, namespaces, statuses, and restart counts.
+- **Service topology.** Deployment specs, service definitions, and (optionally) eBPF-observed network edges via the Otterize network mapper.
+- **Metric summaries.** Resource utilization aggregates.
+
+**Not collected:**
+
+- Kubernetes Secret values (Secrets are listed by metadata only; `.data` is never read by the collection pipeline)
+- Environment variable values
+- `DEBUG` or `INFO` log lines
+- Network traffic content or payloads
+- Data from `kube-system`, `kube-public`, `kube-node-lease`, `ingress-nginx`, `local-path-storage`, or the agent's own namespace
+- Data from namespaces you have not configured for monitoring
+
+<Aside type="note">
+The namespace exclusion list is enforced at the Vector DaemonSet level via `exclude_paths_glob_patterns`. The agent namespace (`pulsestream-agent` by default) is always excluded, so no PulseStream-internal logs are collected.
+</Aside>
+
+---
+
+## PII handling
+
+PII redaction runs inside your cluster before any data leaves. The Vector pipeline applies a `redact_pii` transform immediately after log parsing and before the filter step. Email addresses matching the pattern `\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b` are replaced with `***@***` in both the `message` and `log` fields.
+
+This happens on the node, in the DaemonSet, before logs are forwarded to either OpenSearch or the API server. No PII reaches the control plane or the LLM.
+
+---
+
+## Data flow
+
+```
+Your cluster (in-cluster only)
+  └─ Vector DaemonSet (per node)
+       Filter: error-class logs only
+       Redact: email addresses
+       └─ OpenSearch (in-cluster, 7-day retention)
+       └─ API Server (in-cluster)
+            └─ Agent (WebSocket to control plane)
+                 └─ control.pulsestream.ai:443 (TLS)
+                      └─ Analysis Engine receives minimum context
+                           └─ Anthropic Claude API (api.anthropic.com:443, TLS)
+                      └─ Results stored in your workspace only
+```
+
+Key properties:
+
+- All collection and initial storage is in-cluster. OpenSearch, PostgreSQL, and the API server run inside your cluster namespace.
+- Data reaches the control plane only when analysis is triggered. The agent sends collected telemetry context over the WebSocket connection to `control.pulsestream.ai`.
+- Analysis results are stored within your workspace and accessible only to members of your organization.
+- No data is shared with other customers.
+
+---
+
+## AI and LLM usage
+
+AI analysis is performed using **Anthropic Claude**. When an incident analysis runs:
+
+- Telemetry context (error logs, events, pod metadata) is transmitted to Anthropic's API over an encrypted connection.
+- Data sent to Anthropic is **not used to train their models**, per our data processing agreement (DPA) with Anthropic.
+- Data is not stored by Anthropic beyond the processing window.
+- The analysis engine receives the minimum context needed for each analysis.
+
+If you connect a GitHub repository, relevant source code files are processed in memory for analysis and are not stored persistently.
+
+---
+
+## Network requirements
+
+The agent requires only outbound connections. No inbound connections are required.
+
+| Destination | Port | Protocol | Purpose |
+|---|---|---|---|
+| `control.pulsestream.ai` | 443 | HTTPS / WSS | WebSocket connection to control plane, telemetry, commands |
+| `api.anthropic.com` | 443 | HTTPS | LLM analysis requests |
+
+All in-cluster communication (Vector to OpenSearch, Vector to API Server, Agent to API Server) uses plain HTTP over the cluster network. No cluster-external traffic is required for in-cluster components.
+
+---
+
+## Kubernetes RBAC permissions
+
+The chart creates dedicated ServiceAccounts and roles for each component. No component runs with `cluster-admin`.
+
+### Agent (`pulsestream-agent` ServiceAccount)
+
+The agent has a **namespace-scoped Role** in its own namespace, plus a narrow **ClusterRole** for two specific cross-namespace needs.
+
+**Namespace Role (agent's own namespace only):**
+
+| Resource | Verbs | Reason |
+|---|---|---|
+| `secrets` (create) | `create` | Initial credential creation during provisioning |
+| `secrets` (`agent-provision`, `agent-config`, `api-server-secrets`) | `get`, `delete`, `update`, `patch` | Read provisioning token, rotate credentials |
+| `secrets` (all, list only) | `list` | Diagnostic bundle - metadata only, `.data` is not read |
+| `deployments` (named) | `get`, `patch` | Restart components after credential rotation and self-upgrade |
+| `deployments` | `list` | Capture diagnostics |
+| `jobs` | `create`, `get`, `list`, `delete` | Self-upgrade Job management |
+| `namespaces` | `get` | Cluster UID detection |
+| `pods` | `list`, `get` | Namespace health checking |
+| `pods/log` | `get` | Capture feature |
+| `pods/exec` (`postgres-0` only) | `create` | Database dump capture |
+| `events` | `list`, `watch` | Capture feature and event watcher sidecar |
+| `services`, `configmaps` | `list`, `get` | Remote debug |
+| `persistentvolumeclaims` | `list`, `get` | Diagnostic bundle |
+| `statefulsets` | `list`, `get`, `patch` | Diagnostic bundle, NATS leaf restart after provisioning |
+| `networkpolicies` | `list` | Diagnostic bundle |
+| `serviceaccounts` | `list` | Diagnostic bundle (IRSA annotation check) |
+
+**ClusterRole (cluster-wide, minimal):**
+
+| Resource | Verbs | Reason |
+|---|---|---|
+| `namespaces` (`kube-system` only) | `get` | Cluster UID detection - reads the `kube-system` namespace UID |
+| `nodes` | `list` | Remote debug |
+| `storageclasses` | `list` | Diagnostic bundle |
+
+### Analysis Engine (`analysis-engine` ServiceAccount)
+
+The analysis engine has a read-only ClusterRole. It does **not** have `pods/exec` - the engine cannot execute commands in your pods.
+
+| Resource | Verbs | Reason |
+|---|---|---|
+| `pods`, `pods/log`, `pods/status`, `events`, `namespaces`, `nodes` | `get`, `list`, `watch` | Read cluster state for debugging and analysis |
+| `deployments`, `statefulsets`, `replicasets`, `daemonsets` | `get`, `list`, `watch` | Service topology analysis |
+| `services`, `endpoints`, `configmaps` | `get`, `list`, `watch` | Connectivity debugging |
+| `ingresses`, `networkpolicies` | `get`, `list`, `watch` | Network analysis |
+| `persistentvolumeclaims`, `persistentvolumes` | `get`, `list`, `watch` | Storage debugging |
+| `secrets` | `get`, `list` | Helm release inspection (reads `helm.sh/release.v1` secrets for release state) |
+| `jobs`, `cronjobs` | `get`, `list`, `watch` | Job status analysis |
+
+<Aside type="caution">
+The analysis engine has `secrets` read access cluster-wide. This is required to inspect Helm release state (Helm stores releases as base64-encoded Secrets). If your threat model requires restricting this, contact support - we can discuss namespace-scoped configurations.
+</Aside>
+
+### Telemetry Agent (`telemetry-agent` ServiceAccount)
+
+| Resource | Verbs | Reason |
+|---|---|---|
+| `pods`, `namespaces` | `get`, `list`, `watch` | Pod watching and metadata collection |
+| `services`, `endpoints`, `configmaps`, `endpointslices` | `get`, `list`, `watch` | Service topology (when topology collection is enabled) |
+
+### Vector (`vector` ServiceAccount)
+
+| Resource | Verbs | Reason |
+|---|---|---|
+| `namespaces`, `nodes`, `pods` | `list`, `watch` | Log collection metadata enrichment (pod labels, namespace) |
+
+### API Server (`pulsestream-agent` ServiceAccount, additional Role)
+
+| Resource | Verbs | Reason |
+|---|---|---|
+| `deployments`, `statefulsets` | `get`, `list`, `watch` | Service discovery (namespace-scoped) |
+| `secrets` (`api-server-provision`) | `get`, `delete` | Read and consume provisioning token (one-time use) |
+| `secrets` (`api-server-api-key`) | `get`, `update`, `patch` | Receive credentials from agent during provisioning |
+| `namespaces`, `deployments`, `statefulsets` (cluster-wide) | `get`, `list` | Namespace UID detection, cross-namespace service discovery |
+
+---
+
+## Encryption
+
+- **In transit:** TLS 1.2+ on all external connections. The WebSocket connection to `control.pulsestream.ai` uses WSS (WebSocket Secure over TLS).
+- **At rest:** AES-256 on AWS-managed storage.
+- **Secrets management:** Service secrets on the control plane are encrypted with SOPS + AWS KMS. Agent credentials are provisioned via token exchange over TLS.
+- **Tokens:** Agent API keys use SHA-256 hashing. Internal API keys use HMAC-SHA256 with a server-side pepper.
+
+---
+
+## Data retention
+
+| Data type | Retention |
+|---|---|
+| In-cluster logs (OpenSearch) | 7 days (configurable) |
+| Incident data and analysis results | Per your subscription plan; deletable at any time |
+| Account data | Active account + 30 days after termination |
+| Audit logs | 12 months |
+
+After the retention period, data is permanently deleted from systems and backups within 30 days.
+
+---
+
+## What we collect vs. what we do not
+
+| We collect | We do not collect |
+|---|---|
+| `ERROR`, `WARN`, `WARNING`, `FATAL`, `CRITICAL`, `PANIC` log lines | `DEBUG` or `INFO` log lines |
+| Pod and container metadata (name, namespace, labels, status) | Kubernetes Secret values |
+| Kubernetes warning and error events | Environment variable values |
+| Service topology (deployments, services, endpoints) | Network traffic content or payloads |
+| Resource utilization aggregates | Data from system namespaces (`kube-system`, `kube-public`, etc.) |
+| GitHub code context (if GitHub App installed, opt-in) | Code stored persistently after analysis completes |
+
+---
+
+## Further reading
+
+- [Privacy Policy](/legal/privacy-policy/) - full legal terms and data subject rights
+- [Installation](/installation/) - Helm installation guide
+- [Agent Configuration](/getting-started/agent-installation/) - namespace selectors and configuration options
