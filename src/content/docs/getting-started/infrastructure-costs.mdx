@@ -5,8 +5,6 @@ description: Resource requirements and infrastructure costs for running the Puls
 
 import { Aside } from '@astrojs/starlight/components';
 
-The PulseStream agent runs entirely in your cluster. There is no data plane outside your environment.
-
 ## Resource requirements
 
 The agent typically requires **~2 CPU cores and 4 GB memory** across all components. Log collection adds ~100m CPU and 128Mi memory per node in your cluster.
@@ -14,10 +12,6 @@ The agent typically requires **~2 CPU cores and 4 GB memory** across all compone
 Storage: **~20 GB persistent** (25 GB with repository caching enabled).
 
 Network: **under 150 MB/month** outbound to the PulseStream control plane. All traffic is HTTPS (TLS 1.2+). No inbound connections into your cluster are required.
-
-<Aside type="note">
-These are Kubernetes resource requests as defined in the default Helm values. Actual utilization is typically lower during quiet periods and spikes during active incident analysis. Individual component requests and limits are configurable in your `values.yaml`.
-</Aside>
 
 ## What scales with your cluster
 
