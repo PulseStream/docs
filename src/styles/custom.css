@@ -29,3 +29,9 @@
 .site-title {
 	font-weight: 600;
 }
+
+/* Ensure heading anchor links sit above heading padding for reliable clicks */
+.sl-markdown-content .sl-anchor-link {
+	position: relative;
+	z-index: 1;
+}
