@@ -1,164 +1,69 @@
 ---
-title: Infrastructure Cost Estimates
-description: Resource requirements and cost estimates for running the PulseStream agent in your Kubernetes cluster
+title: Resource Footprint
+description: Resource requirements and infrastructure costs for running the PulseStream agent in your Kubernetes cluster
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-<Aside type="caution">
-The figures on this page are estimates based on default Helm chart values. Actual costs depend on your cloud provider, region, instance type, pricing tier (on-demand, spot, reserved), existing cluster utilization, and log volume. Use these numbers to plan capacity, not to set budget expectations.
-</Aside>
+The PulseStream agent runs entirely in your cluster. There is no data plane outside your environment.
 
-The PulseStream agent runs entirely in your cluster. There is no data plane outside your environment. Cost is determined by the compute and storage the agent's components consume, not by PulseStream's pricing model.
+## Resource requirements
 
-## Component resource requests
+The agent typically requires **~2 CPU cores and 4 GB memory** across all components. Log collection adds ~100m CPU and 128Mi memory per node in your cluster.
 
-These are the Kubernetes resource **requests** (guaranteed minimums) as defined in the default Helm values. Requests are what the scheduler uses to place pods. Actual utilization is typically lower during quiet periods and can spike during active incident analysis.
+Storage: **~20 GB persistent** (25 GB with repository caching enabled).
 
-| Component | Type | CPU request | Memory request | Notes |
-|-----------|------|------------|----------------|-------|
-| Agent | Deployment | 50m | 128Mi | WebSocket connection to control plane |
-| Event Watcher sidecar | Sidecar (optional) | 25m | 96Mi | Enabled in production; writes K8s events to S3 |
-| API Server | Deployment | 250m | 512Mi | Receives telemetry from Vector |
-| Analysis Engine | Deployment | 500m | 1Gi | Spikes during active AI analysis |
-| Telemetry Agent | Deployment | 100m | 256Mi | Watches K8s API for pod/service events |
-| PostgreSQL | StatefulSet | 250m | 512Mi | Incidents, analysis results, metadata |
-| OpenSearch | StatefulSet | 500m | 1Gi | Full-text log search (JVM heap: 512m) |
-| Vector | **DaemonSet** | 100m | 128Mi | **Runs once per node, scales with cluster size** |
-| NATS Leaf Node | StatefulSet (optional) | 50m | 128Mi | Enabled in production; connects to PulseStream NATS hub |
-
-**Total fixed requests (excluding Vector):** ~1,650m CPU, ~3.5Gi RAM (default configuration)
-
-When the Event Watcher and NATS Leaf Node are enabled (production default), total fixed requests increase to ~1,725m CPU, ~3.7Gi RAM.
-
-Vector is the only component that scales with your cluster. One pod per node. On a 10-node cluster, Vector adds 1,000m CPU and 1.28Gi RAM in requests.
-
-## Resource limits
-
-Requests are the baseline. Limits cap burst usage:
-
-| Component | CPU limit | Memory limit |
-|-----------|-----------|--------------|
-| Agent | 200m | 256Mi |
-| Event Watcher sidecar | 100m | 192Mi |
-| API Server | 1,000m | 1Gi |
-| Analysis Engine | 2,000m | 4Gi |
-| Telemetry Agent | 500m | 512Mi |
-| PostgreSQL | 1,000m | 2Gi |
-| OpenSearch | 1,000m | 2Gi |
-| Vector | 500m | 512Mi |
-| NATS Leaf Node | 200m | 512Mi |
-
-The Analysis Engine has the highest ceiling (2 CPU / 4Gi RAM) because it runs multi-turn LLM-backed analysis over log data and source code. These limits are only reached during active, large-scale incident investigation, not during idle operation.
+Network: **under 150 MB/month** outbound to the PulseStream control plane. All traffic is HTTPS (TLS 1.2+). No inbound connections into your cluster are required.
 
 <Aside type="note">
-The Analysis Engine mounts a 5Gi ephemeral workspace volume (emptyDir). This is not a PVC, so it does not appear in the storage table below. However, Kubernetes counts it against node ephemeral storage capacity. On nodes with small root volumes, active incident analysis may trigger pod eviction if the workspace approaches the limit. Ensure nodes have at least 20Gi of ephemeral storage headroom.
+These are Kubernetes resource requests as defined in the default Helm values. Actual utilization is typically lower during quiet periods and spikes during active incident analysis. Individual component requests and limits are configurable in your `values.yaml`.
 </Aside>
 
-## Persistent storage
+## What scales with your cluster
 
-| Component | Default PVC size | Notes |
-|-----------|-----------------|-------|
-| PostgreSQL | 10Gi | Incidents, analysis results, service topology |
-| OpenSearch | 10Gi | Full-text log search with 7-day retention |
-| Analysis Engine git cache | 5Gi | Enabled in production; caches cloned repositories |
+The agent's resource footprint is mostly fixed regardless of cluster size. The one exception is log collection, which runs once per node:
 
-**Default configuration: ~20Gi** (PostgreSQL + OpenSearch only).
-**Production configuration: ~25Gi** (adds the git cache PVC).
+| Cluster size | Additional overhead |
+|-------------|-------------------|
+| 3 nodes | +300m CPU, +384Mi memory |
+| 10 nodes | +1,000m CPU, +1.28Gi memory |
+| 25 nodes | +2,500m CPU, +3.2Gi memory |
 
-OpenSearch applies a 7-day log retention policy by default. Logs older than 7 days are automatically deleted. If your cluster generates unusually high error log volume, monitor PVC utilization and adjust the retention period or PVC size accordingly.
+If your cluster has dedicated infrastructure nodes that don't run application workloads, you can scope log collection to application nodes only via a node affinity rule in your Helm values.
 
-## Network egress
+## Node sizing
 
-The agent maintains a persistent connection to the PulseStream control plane. All outbound traffic is HTTPS (TLS 1.2+).
+The agent shares nodes with your existing workloads. You do not need dedicated nodes.
 
-Typical egress is **under 150MB/month** for the control plane connection and telemetry sync. This assumes a normally active cluster. High-frequency incident environments will transfer more.
+| Scenario | Recommended node size |
+|----------|----------------------|
+| Shared node (dev/staging) | 4 vCPU / 8 GB RAM |
+| Shared node with headroom | 4 vCPU / 16 GB RAM |
+| Dedicated agent node | 2 vCPU / 8 GB RAM |
 
-No inbound connections from PulseStream into your cluster are required.
+On **EKS**, `t3.xlarge` or `m5.large` are common choices. On **GKE**, `e2-standard-4` is comparable.
 
-## Node sizing guidance
-
-The PulseStream agent shares nodes with your application workloads. You do not need dedicated nodes.
-
-| Scenario | Minimum node size | Notes |
-|----------|-----------------|-------|
-| Single shared node (dev/staging) | 4 vCPU / 8Gi RAM | Tight but workable; Analysis Engine may throttle under concurrent analysis |
-| Shared node with headroom | 4 vCPU / 16Gi RAM | Comfortable for most production workloads |
-| Dedicated PulseStream node | 2 vCPU / 8Gi RAM | Sized for requests only; limits are never fully utilized simultaneously |
-
-On **EKS**, `t3.xlarge` (4 vCPU / 16Gi) or `m5.large` (2 vCPU / 8Gi) are common choices.
-On **GKE**, `e2-standard-4` (4 vCPU / 16Gi) is comparable.
-
-These are starting points. Right-size based on observed utilization in your environment.
-
-## Rough cost estimates
+## Estimated infrastructure cost
 
 <Aside type="caution">
-Cloud pricing changes frequently. These estimates use approximate on-demand rates for US regions as of early 2025. Verify current pricing directly with your cloud provider before budgeting.
+Cloud pricing changes frequently. These are approximate on-demand rates for US regions. Verify current pricing with your cloud provider before budgeting.
 </Aside>
 
-Assuming PulseStream components run on **shared nodes with existing workloads** (the common case), the incremental compute cost reflects only the additional resource requests PulseStream adds to your cluster.
+On EKS or GKE with on-demand pricing and shared nodes, the agent typically adds **$25-35/month** in incremental compute plus $2-5/month in persistent storage.
 
-On EKS or GKE with on-demand pricing, the fixed components typically translate to roughly **$25-35/month in incremental compute**, plus storage costs for persistent volumes (typically $2-5/month on gp3 or pd-ssd).
+Log collection adds roughly **$0.75/month per node** in your cluster.
 
-Vector (the log collector DaemonSet) adds roughly **$0.75/month per node** in your cluster:
+These estimates assume on-demand pricing in a US region on shared nodes. Reserved instances or committed-use discounts can reduce compute costs by 30-40%.
 
-| Cluster size | Vector overhead |
-|-------------|----------------|
-| 3 nodes | ~$2.25/month |
-| 10 nodes | ~$7.50/month |
-| 25 nodes | ~$18.75/month |
-| 50 nodes | ~$37.50/month |
+## Cost optimization tips
 
-These estimates assume:
-- Shared nodes (no dedicated PulseStream instances)
-- On-demand pricing (not spot or reserved)
-- A US-based region
-- A cluster that already has headroom for the agent's requests
+- **Spot/preemptible nodes** work well for the agent's stateless components. Stateful components (database, search index) should remain on on-demand nodes.
+- **Right-size after a week** of real usage. The defaults are conservative. Check `kubectl top pods -n pulsestream-agent` and adjust requests in your `values.yaml`.
+- **Scope log collection** to application nodes if you have dedicated system or tooling nodes.
 
-If you run PulseStream on a dedicated node, costs are higher because you pay for the full node regardless of other workloads.
+## EKS vs. GKE notes
 
-## Cost optimization
+The agent runs identically on both. The key operational difference is storage:
 
-**Use spot or preemptible instances for non-stateful components.** The Agent, API Server, Telemetry Agent, Analysis Engine, and Vector can tolerate interruption and reconnect automatically. PostgreSQL and OpenSearch should run on on-demand nodes to avoid PVC detachment issues during spot reclamation.
-
-**Use reserved or committed-use pricing.** If PulseStream runs in a long-lived cluster, committed-use discounts (GKE) or Reserved Instances (EKS) can cut compute costs by 30-40%.
-
-**Right-size after observing real utilization.** The default requests are conservative. After running PulseStream for a week, check actual CPU and memory utilization:
-
-```bash
-kubectl top pods -n pulsestream-agent
-```
-
-If utilization is consistently below requests, reduce requests in your `values.yaml` to free up cluster capacity. Do not reduce below what you observe during active incident analysis, as that is the peak load that matters.
-
-**Scope Vector to application nodes.** By default, Vector runs on all nodes. If your cluster has dedicated system or infrastructure nodes that don't run application workloads, exclude them with a node affinity rule:
-
-```yaml
-vector:
-  affinity:
-    nodeAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        nodeSelectorTerms:
-          - matchExpressions:
-              - key: node-role
-                operator: NotIn
-                values: ["system"]
-```
-
-**Disable optional components.** If you don't need service topology features, you can disable the Telemetry Agent (`telemetryAgent.enabled: false`). If you bring your own log storage, OpenSearch can be replaced with an external endpoint.
-
-## EKS vs. GKE differences
-
-The agent runs identically on both platforms. The operational differences are:
-
-| Aspect | EKS | GKE |
-|--------|-----|-----|
-| Storage class (default) | `gp2` (or `gp3` if configured) | `standard` (HDD) or `pd-ssd` |
-| Spot instances | Spot Instances (EC2) | Spot VMs (Preemptible) |
-| Committed pricing | Reserved Instances / Savings Plans | Committed Use Discounts |
-| Node autoscaling | Karpenter or Cluster Autoscaler | GKE Autopilot or Cluster Autoscaler |
-
-On **GKE**, we recommend using `pd-ssd` for PostgreSQL and OpenSearch PVCs rather than the default `standard` storage class (spinning HDD). HDDs can cause OpenSearch to be slow to start and degrade write throughput. Set `storageClass: "pd-ssd"` in your `values.yaml` for both `postgresql.primary.persistence` and `opensearch.persistence`.
-
-On **EKS**, `gp3` volumes are recommended over `gp2` as they offer better baseline throughput at similar cost. If your cluster's default storage class is `gp2`, override it explicitly.
+- On **GKE**, use `pd-ssd` for persistent volumes. The default `standard` storage class uses spinning disks, which can degrade search performance.
+- On **EKS**, use `gp3` over `gp2` for better baseline throughput at similar cost.
