@@ -8,6 +8,27 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'PulseStream',
+			head: [
+				{
+					tag: 'script',
+					content: `
+						document.addEventListener('click', (e) => {
+							const anchor = e.target.closest('.sl-anchor-link');
+							if (!anchor) return;
+							e.preventDefault();
+							const url = anchor.href;
+							history.pushState(null, '', url);
+							navigator.clipboard.writeText(url);
+							const icon = anchor.querySelector('.sl-anchor-icon');
+							if (icon) {
+								icon.style.opacity = '1';
+								icon.style.color = 'var(--sl-color-accent)';
+								setTimeout(() => { icon.style.color = ''; }, 1000);
+							}
+						});
+					`,
+				},
+			],
 			logo: {
 				light: './src/assets/logo-light.svg',
 				dark: './src/assets/logo-dark.svg',
