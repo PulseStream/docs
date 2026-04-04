@@ -48,16 +48,3 @@ On EKS or GKE with on-demand pricing and shared nodes, the agent typically adds 
 Log collection adds roughly **$0.75/month per node** in your cluster.
 
 These estimates assume on-demand pricing in a US region on shared nodes. Reserved instances or committed-use discounts can reduce compute costs by 30-40%.
-
-## Cost optimization tips
-
-- **Spot/preemptible nodes** work well for the agent's stateless components. Stateful components (database, search index) should remain on on-demand nodes.
-- **Right-size after a week** of real usage. The defaults are conservative. Check `kubectl top pods -n pulsestream-agent` and adjust requests in your `values.yaml`.
-- **Scope log collection** to application nodes if you have dedicated system or tooling nodes.
-
-## EKS vs. GKE notes
-
-The agent runs identically on both. The key operational difference is storage:
-
-- On **GKE**, use `pd-ssd` for persistent volumes. The default `standard` storage class uses spinning disks, which can degrade search performance.
-- On **EKS**, use `gp3` over `gp2` for better baseline throughput at similar cost.
