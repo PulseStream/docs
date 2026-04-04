@@ -50,7 +50,7 @@ export default defineConfig({
 						{ label: 'Installation', slug: 'installation' },
 						{ label: 'Quick Start', slug: 'getting-started/quick-start' },
 						{ label: 'Agent Installation', slug: 'getting-started/agent-installation' },
-						{ label: 'Infrastructure Costs', slug: 'getting-started/infrastructure-costs' },
+						{ label: 'Resource Footprint', slug: 'getting-started/infrastructure-costs' },
 					],
 				},
 				{

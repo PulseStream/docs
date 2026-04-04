@@ -27,7 +27,7 @@ If your cluster has dedicated infrastructure nodes that don't run application wo
 
 ## Node sizing
 
-The agent shares nodes with your existing workloads. You do not need dedicated nodes.
+The agent shares nodes with your existing workloads. You do not need dedicated nodes. Ensure nodes have at least 20 GB of ephemeral storage headroom, as the agent uses up to 5 GB of temporary disk during active incident analysis.
 
 | Scenario | Recommended node size |
 |----------|----------------------|
