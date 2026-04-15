@@ -36,12 +36,6 @@ export default defineConfig({
 			},
 			favicon: '/favicon.svg',
 			customCss: ['./src/styles/custom.css'],
-			social: [
-				{ icon: 'github', label: 'GitHub', href: 'https://github.com/pulsestream' },
-			],
-			editLink: {
-				baseUrl: 'https://github.com/PulseStream/docs/edit/main/',
-			},
 			sidebar: [
 				{
 					label: 'Getting Started',
