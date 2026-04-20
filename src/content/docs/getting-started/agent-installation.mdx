@@ -9,7 +9,7 @@ The PulseStream agent is a lightweight service that runs in your Kubernetes clus
 
 ## Prerequisites
 
-- Kubernetes 1.25+
+- Kubernetes 1.27+
 - Helm 3.10+
 - A PulseStream account with a workspace
 
@@ -62,16 +62,7 @@ The provisioning token is single-use and expires after 30 minutes. If it expires
 
 ## Resource footprint
 
-No configuration is required. The agent works out of the box with sensible defaults. Your cluster needs approximately **1.65 CPU cores** and **3.4Gi memory** available.
-
-| Component | CPU Request | Memory Request |
-|-----------|------------|----------------|
-| Agent | 50m | 128Mi |
-| API Server | 250m | 512Mi |
-| Analysis Engine | 500m | 1Gi |
-| Telemetry Agent | 100m | 256Mi |
-| PostgreSQL | 250m | 512Mi |
-| OpenSearch | 500m | 1Gi |
+No configuration is required. The agent works out of the box with sensible defaults. Plan for approximately **2 CPU cores** and **4 GiB memory** available in your cluster, plus a small per-node overhead for the log-collection DaemonSet (~100m CPU and ~128 MiB memory per node).
 
 ## Verify connection
 
@@ -94,9 +85,42 @@ helm upgrade pulsestream-agent oci://public.ecr.aws/b2g7w6t0/charts/pulsestream-
 
 ## Uninstalling
 
+The standard uninstall removes the agent and every resource it owns — including all data.
+
 ```bash
 helm uninstall pulsestream-agent --namespace pulsestream-agent
 kubectl delete namespace pulsestream-agent
+```
+
+### What this removes
+
+| Resource | Removed by |
+|---|---|
+| Deployments, StatefulSets, DaemonSets, Services | `helm uninstall` |
+| ConfigMaps and Secrets owned by the chart | `helm uninstall` |
+| ClusterRoles and ClusterRoleBindings | `helm uninstall` |
+| PersistentVolumeClaims (PostgreSQL, OpenSearch, Analyzer) and the underlying PersistentVolumes | `kubectl delete namespace` (cascading) |
+| `agent-provision` secret you applied in step 2 of install | `kubectl delete namespace` |
+| The namespace itself | `kubectl delete namespace` |
+
+<Aside type="caution">
+Deleting the namespace is **destructive and non-recoverable** — it wipes the agent's PostgreSQL database, the OpenSearch indices, and all per-pod workspace state. If you plan to reinstall and want that state preserved, stop after `helm uninstall` and reapply the chart; the StatefulSet PVCs will be reused automatically.
+</Aside>
+
+### Verify the uninstall
+
+```bash
+# Namespace gone
+kubectl get namespace pulsestream-agent
+
+# No chart-owned cluster-scoped leftovers (should print nothing)
+kubectl get clusterrole,clusterrolebinding | grep pulsestream-agent
+```
+
+If the namespace finalizer hangs for more than a minute, list what's blocking:
+
+```bash
+kubectl get namespace pulsestream-agent -o json | jq '.status.conditions'
 ```
 
 ## Next steps
