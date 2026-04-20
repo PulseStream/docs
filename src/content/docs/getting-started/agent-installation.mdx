@@ -9,7 +9,7 @@ The PulseStream agent is a lightweight service that runs in your Kubernetes clus
 
 ## Prerequisites
 
-- Kubernetes 1.25+
+- Kubernetes 1.27+
 - Helm 3.10+
 - A PulseStream account with a workspace
 
@@ -94,9 +94,42 @@ helm upgrade pulsestream-agent oci://public.ecr.aws/b2g7w6t0/charts/pulsestream-
 
 ## Uninstalling
 
+The standard uninstall removes the agent and every resource it owns — including all data.
+
 ```bash
 helm uninstall pulsestream-agent --namespace pulsestream-agent
 kubectl delete namespace pulsestream-agent
+```
+
+### What this removes
+
+| Resource | Removed by |
+|---|---|
+| Deployments, StatefulSets, DaemonSets, Services | `helm uninstall` |
+| ConfigMaps and Secrets owned by the chart | `helm uninstall` |
+| ClusterRoles and ClusterRoleBindings | `helm uninstall` |
+| PersistentVolumeClaims (PostgreSQL, OpenSearch, Analyzer) and the underlying PersistentVolumes | `kubectl delete namespace` (cascading) |
+| `agent-provision` secret you applied in step 2 of install | `kubectl delete namespace` |
+| The namespace itself | `kubectl delete namespace` |
+
+<Aside type="caution">
+Deleting the namespace is **destructive and non-recoverable** — it wipes the agent's PostgreSQL database, the OpenSearch indices, and all per-pod workspace state. If you plan to reinstall and want that state preserved, stop after `helm uninstall` and reapply the chart; the StatefulSet PVCs will be reused automatically.
+</Aside>
+
+### Verify the uninstall
+
+```bash
+# Namespace gone
+kubectl get namespace pulsestream-agent
+
+# No chart-owned cluster-scoped leftovers (should print nothing)
+kubectl get clusterrole,clusterrolebinding | grep pulsestream-agent
+```
+
+If the namespace finalizer hangs for more than a minute, list what's blocking:
+
+```bash
+kubectl get namespace pulsestream-agent -o json | jq '.status.conditions'
 ```
 
 ## Next steps
